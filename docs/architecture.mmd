@@ -1,0 +1,26 @@
+flowchart TB
+    schedule["Schedule<br/>GitHub Actions, daily at 06:00 UTC, or the CLI"]
+    store["Competitor store<br/>JavaScript-rendered catalog"]
+
+    subgraph run["One run"]
+        robots["1. Check robots.txt<br/>before the browser opens"]
+        crawl["2. Crawl every page<br/>headless Chromium, 3 attempts, paced"]
+        validate["3. Validate and dedupe<br/>strict types, one row per SKU"]
+        diff["4. Compare with last run<br/>drops of 5% or more, stock flips"]
+        deliver["5. Deliver<br/>report first, then new alerts"]
+        robots -->|allowed| crawl --> validate --> diff --> deliver
+    end
+
+    stop["Stop<br/>run logged as blocked"]
+    rejects["Rejected rows<br/>counted and logged"]
+    history[("Price history<br/>SQLite: snapshots, alerts, runs")]
+    report["Report<br/>Excel workbook or Google Sheet"]
+    alerts["Alerts<br/>JSONL file, or Slack or Discord"]
+
+    schedule --> robots
+    store --> crawl
+    robots -->|disallowed| stop
+    validate --> rejects
+    diff <--> history
+    deliver --> report
+    deliver --> alerts
