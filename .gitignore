@@ -1,0 +1,20 @@
+# Local configuration and credentials
+.env
+service_account.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Runtime artifacts
+data/*.db
+data/*.db-journal
+output/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

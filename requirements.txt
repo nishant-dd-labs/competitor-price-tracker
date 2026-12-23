@@ -1,0 +1,21 @@
+# Crawler. Pinned exactly: each Playwright release drives one specific Chromium build.
+playwright==1.65.3
+
+# Validation and settings
+pydantic>=2.9,<3
+pydantic-settings>=2.6,<3
+
+# Sinks (openpyxl in mock mode, gspread and the webhook in live mode)
+openpyxl>=3.1.5,<4
+gspread>=6.1,<7
+httpx>=0.27,<1
+
+# Mock storefront
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
+
+# Tests
+pytest>=8.3,<10
+
+# The price_tracker package itself, so `python -m price_tracker.cli` resolves
+-e .
