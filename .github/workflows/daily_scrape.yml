@@ -1,0 +1,81 @@
+name: Daily scrape
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-scrape
+
+jobs:
+  scrape:
+    # Scheduled runs start once the TARGET_URL repository variable is set.
+    # A manual run without it crawls the bundled mock store.
+    if: github.event_name == 'workflow_dispatch' || vars.TARGET_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MODE: ${{ vars.TARGET_URL != '' && 'live' || 'mock' }}
+      TARGET_URL: ${{ vars.TARGET_URL || 'http://127.0.0.1:8001' }}
+      DROP_THRESHOLD_PCT: ${{ vars.DROP_THRESHOLD_PCT || '5.0' }}
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+
+      # Runners start empty. The price history has to travel from one run to the next,
+      # or every run would look like the first.
+      - name: Restore price history
+        uses: actions/cache/restore@v6
+        with:
+          path: data/history.db
+          key: price-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: price-history-
+
+      - name: Write Google credentials
+        if: env.MODE == 'live'
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          umask 077
+          printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" > service_account.json
+
+      - name: Start the mock store
+        if: env.MODE == 'mock'
+        run: |
+          python -m mock_store.server &
+          curl --silent --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/robots.txt
+
+      - name: Run the tracker
+        run: python -m price_tracker.cli --url "$TARGET_URL" --verbose
+
+      - name: Save price history
+        if: always() && hashFiles('data/history.db') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: data/history.db
+          key: price-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload report and log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: price-tracker-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 30
