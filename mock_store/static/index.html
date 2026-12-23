@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hand tool catalog | Halden Tool Works</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/store.css">
+  <script src="/static/store.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/">Halden Tool Works</a>
+    <p class="masthead-note">Prices in US dollars</p>
+  </header>
+
+  <main>
+    <div class="catalog-head">
+      <h1 id="catalog-title" tabindex="-1">Hand tools</h1>
+      <p id="page-status" role="status"></p>
+    </div>
+
+    <noscript><p class="notice">The catalog needs JavaScript to load.</p></noscript>
+    <ol id="catalog" class="catalog" aria-labelledby="catalog-title" aria-busy="true"></ol>
+    <div id="notice" class="notice" role="alert" hidden>
+      <p id="notice-text"></p>
+      <button id="retry" type="button">Try again</button>
+    </div>
+
+    <nav class="pager" aria-label="Catalog pages">
+      <button id="prev-page" type="button" disabled>Previous</button>
+      <button id="next-page" type="button" disabled>Next</button>
+    </nav>
+  </main>
+
+  <template id="product-template">
+    <li class="product">
+      <svg class="product-drawing" viewBox="0 0 120 72" aria-hidden="true"><use></use></svg>
+      <p class="product-sku"></p>
+      <h2 class="product-title"><a class="product-link"></a></h2>
+      <p class="product-spec"></p>
+      <p class="product-offer">
+        <span class="product-price"></span>
+        <span class="product-stock"></span>
+      </p>
+    </li>
+  </template>
+
+  <template id="placeholder-template">
+    <li class="placeholder" aria-hidden="true"><i></i><i></i><i></i></li>
+  </template>
+
+  <svg class="drawings" aria-hidden="true">
+    <symbol id="plane" viewBox="0 0 120 72">
+      <path d="M8 58h104v-7H92l-6-9H40l-8 9H8zM56 42l14-26 8 4-12 22M22 51c1-12-7-17-3-26 5-3 11 0 12 5 0 8 3 12 5 16M96 51c-1-6-5-7-5-12 0-6 12-6 12 0 0 5-4 6-4 12"/>
+    </symbol>
+    <symbol id="chisel" viewBox="0 0 120 72">
+      <path d="M8 40l10-8h46v8zM18 32v8M64 33h7v6h-7zM71 31c10-4 28-5 37-3 5 2 5 14 0 16-9 2-27 1-37-3zM100 28v16"/>
+    </symbol>
+    <symbol id="saw" viewBox="0 0 120 72">
+      <path d="M6 24h74v6H6zM8 30v18l4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3V30M80 22c8-6 18-6 24 0l8 4-4 6c4 8 2 18-6 24-4 2-8-1-6-5l2-5-10 4-8 1zM88 30c3-2 8-2 9 1s-2 8-9 8z"/>
+    </symbol>
+    <symbol id="mallet" viewBox="0 0 120 72">
+      <path d="M12 12h34l4 48H8zM49 32l60-2c4 0 4 12 0 12l-59-2M18 12l-3 48M40 12l3 48"/>
+    </symbol>
+    <symbol id="square" viewBox="0 0 120 72">
+      <path d="M22 8h14v56H22zM36 12h72v10H36zM26 16h6M26 56h6M29 22v28M48 22v-4M60 22v-6M72 22v-4M84 22v-6M96 22v-4"/>
+    </symbol>
+    <symbol id="stone" viewBox="0 0 120 72">
+      <path d="M10 40l26-16h74L86 40zM10 40v12h76V40M86 52l24-16V24M10 46h76l24-16"/>
+    </symbol>
+  </svg>
+</body>
+</html>
