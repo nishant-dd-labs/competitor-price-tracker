@@ -10,6 +10,10 @@ class RobotsDisallowedError(RuntimeError):
     """The site asks crawlers to stay away from this URL."""
 
 
+class RobotsUnavailableError(RuntimeError):
+    """robots.txt could not be read, so the site's rules are unknown."""
+
+
 class RobotsPolicy:
     """The robots.txt rules of one site, as they apply to one user agent."""
 
@@ -21,8 +25,8 @@ class RobotsPolicy:
     def fetch(cls, target_url: str, user_agent: str, timeout: float = 10.0) -> "RobotsPolicy":
         """Load the rules for the site that hosts `target_url`.
 
-        A missing file allows everything. A file that cannot be read (401, 403, server
-        error, network failure) blocks the crawl, because the site's wishes are unknown.
+        A missing file allows everything and a protected one (401, 403) forbids everything.
+        Any other failure stops the crawl, because the rules are unknown.
         """
         robots_url = urljoin(target_url, "/robots.txt")
         parser = RobotFileParser(robots_url)
@@ -34,19 +38,19 @@ class RobotsPolicy:
                 follow_redirects=True,
             )
         except httpx.HTTPError as error:
-            raise RobotsDisallowedError(
-                f"Could not read {robots_url} ({type(error).__name__}), so the crawl is not allowed"
+            raise RobotsUnavailableError(
+                f"Could not read {robots_url} ({type(error).__name__})"
             ) from error
 
         status = response.status_code
         if response.is_success:
             parser.parse(response.text.splitlines())
-        elif 400 <= status < 500 and status not in (401, 403, 429):
+        elif status in (401, 403):
+            raise RobotsDisallowedError(f"{robots_url} answered HTTP {status}: access refused")
+        elif 400 <= status < 500 and status != 429:
             parser.parse([])
         else:
-            raise RobotsDisallowedError(
-                f"{robots_url} answered HTTP {status}, so the crawl is not allowed"
-            )
+            raise RobotsUnavailableError(f"{robots_url} answered HTTP {status}")
         return cls(parser, user_agent)
 
     def require_allowed(self, url: str) -> None:
