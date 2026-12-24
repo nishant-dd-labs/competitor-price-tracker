@@ -37,6 +37,7 @@ def test_no_change_run_emits_zero_alerts(make_settings):
     assert baseline.ok and repeat.ok
     assert baseline.alerts == repeat.alerts == []
     assert not (settings.output_dir / "alerts.jsonl").exists()
+    assert _rows(load_workbook(repeat.report_location)["Price_Diff_Alerts"]) == []
 
 
 def test_price_drop_and_stock_flip_alerts(store, make_settings):
@@ -83,6 +84,22 @@ def test_workbook_tabs_and_run_logs(store, make_settings):
     workbook = load_workbook(outcome.report_location)
     assert workbook.sheetnames == ["Latest_Catalog", "Price_Diff_Alerts", "Run_Logs"]
     catalog, alerts, runs = (_rows(sheet) for sheet in workbook)
+
+    assert list(catalog[0]) == [
+        "SKU", "Title", "Price", "Currency", "Stock", "Product URL", "Scraped At (UTC)",
+    ]
+    assert list(alerts[0]) == [
+        "Detected At (UTC)", "Change", "SKU", "Title", "Old Price", "New Price", "Drop %",
+        "Currency", "Product URL", "Run ID",
+    ]
+    assert list(runs[0]) == [
+        "Run ID", "Status", "Started At (UTC)", "Seconds", "Pages", "Rows", "Products",
+        "Duplicates", "Rejected", "Price Drops", "Stock Flips", "Target URL", "Error",
+    ]
+    # A stock flip has no drop percentage and a successful run has no error.
+    optional = {"Drop %", "Error"}
+    for row in catalog + alerts + runs:
+        assert [name for name, value in row.items() if value is None and name not in optional] == []
 
     assert len(catalog) == 25
     assert catalog[0]["SKU"] == "SKU-001"
