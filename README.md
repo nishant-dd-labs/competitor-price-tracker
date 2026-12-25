@@ -83,9 +83,10 @@ Check the store's terms of use before you track it.
 
 ## Going live
 
-**1. Match the store's layout.** Every store is built differently. Update the CSS selectors in
-`StoreSelectors` at the top of `scraper.py`, and the stock wording in `STOCK_LABELS`. Prices
-are read in the `$1,249.00` format, in dollars, euros or pounds.
+**1. Match the store's layout.** Every store is built differently. Set `STORE_LAYOUT` to `demo`,
+`woocommerce` or `books`. For any other store, add an entry with its CSS selectors and stock
+wording to `LAYOUTS` in `scraper.py`, and its name to `store_layout` in `config.py`. Prices are
+read in the `$1,249.00` format, in dollars, euros or pounds.
 
 **2. Set up the Google Sheet.** Create a Google Cloud service account with the Sheets and Drive
 APIs enabled and download its JSON key. Share your sheet with the service account's address as

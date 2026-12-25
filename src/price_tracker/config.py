@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     mode: Literal["mock", "live"] = "mock"
     target_url: HttpUrl = HttpUrl("http://127.0.0.1:8001")
+    # Which entry of LAYOUTS in scraper.py describes the store's pages.
+    store_layout: Literal["demo", "woocommerce", "books"] = "demo"
     drop_threshold_pct: Decimal = Field(default=Decimal("5.0"), gt=0, le=100)
 
     user_agent: str = "CompetitorPriceTracker/1.0"

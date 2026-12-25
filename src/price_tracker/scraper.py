@@ -4,10 +4,11 @@ import logging
 import random
 import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page, sync_playwright
@@ -29,7 +30,10 @@ class CrawlError(RuntimeError):
 
 @dataclass(frozen=True)
 class StoreSelectors:
-    """Where things are on the page. Adapt this class to track another store."""
+    """Where things are on the page. Add an entry to LAYOUTS to track another store.
+
+    "selector@name" reads an attribute instead of the text. "@name" reads it from the card itself.
+    """
 
     # Matches only once page {page} has finished rendering.
     ready: str = '#catalog[data-page="{page}"][aria-busy="false"] .product'
@@ -39,7 +43,44 @@ class StoreSelectors:
     title: str = ".product-title"
     price: str = ".product-price"
     stock: str = ".product-stock"
-    link: str = "a.product-link"
+    link: str = "a.product-link@href"
+    # If set, only the first group of this pattern counts as the SKU.
+    sku_pattern: str | None = None
+    # Words that say whether a product can be bought. One of them has to be there.
+    stock_labels: Mapping[str, bool] = field(default_factory=lambda: STOCK_LABELS)
+    # False: the store swaps the products in place after a click on `next_button`.
+    # True: `next_button` is a plain link, and every page has its own address.
+    paged_by_link: bool = False
+
+
+LAYOUTS = {
+    "demo": StoreSelectors(),
+    "woocommerce": StoreSelectors(
+        ready="ul.products li.product",
+        product="ul.products li.product",
+        next_button="a.next.page-numbers",
+        sku="a.button@data-product_sku",
+        title=".woocommerce-loop-product__title",
+        # A product on sale shows two prices. The one inside <ins> is the one to pay.
+        price=".price ins .amount, .price > .amount",
+        stock="@class",
+        link="a.woocommerce-LoopProduct-link@href",
+        stock_labels={"instock": True, "outofstock": False},
+        paged_by_link=True,
+    ),
+    "books": StoreSelectors(
+        ready="article.product_pod",
+        product="article.product_pod",
+        next_button="li.next a",
+        sku="h3 a@href",
+        title="h3 a@title",
+        price=".price_color",
+        stock=".availability",
+        link="h3 a@href",
+        sku_pattern=r"([^/]+)/index\.html$",
+        paged_by_link=True,
+    ),
+}
 
 
 @dataclass
@@ -55,16 +96,14 @@ class CrawlResult:
 
 # Reads every card in one call, so a re-render cannot mix two states of the page.
 _READ_CARDS = """
-(cards, selectors) => cards.map((card) => {
-  const text = (selector) => card.querySelector(selector)?.textContent.trim() ?? null;
-  return {
-    sku: text(selectors.sku),
-    title: text(selectors.title),
-    price: text(selectors.price),
-    stock: text(selectors.stock),
-    href: card.querySelector(selectors.link)?.getAttribute("href") ?? null,
-  };
-})
+(cards, selectors) => cards.map((card) => Object.fromEntries(
+  Object.entries(selectors).map(([name, where]) => {
+    const [selector, attribute] = where.split("@");
+    const element = selector ? card.querySelector(selector) : card;
+    const value = attribute ? element?.getAttribute(attribute) : element?.textContent;
+    return [name, value?.trim() ?? null];
+  })
+))
 """
 
 
@@ -77,22 +116,36 @@ def parse_price(text: str) -> tuple[Decimal, str]:
     return Decimal(whole.replace(",", "") + (cents or "")), CURRENCY_SYMBOLS[symbol]
 
 
-def parse_card(card: dict[str, str | None], page_url: str) -> ProductSnapshot:
+def parse_stock(text: str, labels: Mapping[str, bool]) -> bool:
+    """Read a label such as "In stock", or a list of class names that contains one."""
+    found = {labels[word] for word in (text.lower(), *text.lower().split()) if word in labels}
+    if len(found) != 1:
+        raise ValueError(f"unknown stock label: {text!r}")
+    return found.pop()
+
+
+def parse_card(
+    card: dict[str, str | None], page_url: str, selectors: StoreSelectors | None = None
+) -> ProductSnapshot:
     """Validate one card. Raises ValueError if any field is missing or unreadable."""
+    selectors = selectors or StoreSelectors()
     missing = [name for name, value in card.items() if not value]
     if missing:
         raise ValueError(f"missing {', '.join(missing)}")
-    stock = card["stock"].lower()
-    if stock not in STOCK_LABELS:
-        raise ValueError(f"unknown stock label: {card['stock']!r}")
+    sku = card["sku"]
+    if selectors.sku_pattern:
+        match = re.search(selectors.sku_pattern, sku)
+        if match is None:
+            raise ValueError(f"unreadable SKU: {sku!r}")
+        sku = match[1]
     price, currency = parse_price(card["price"])
     return ProductSnapshot(
-        sku=card["sku"],
+        sku=sku,
         title=card["title"],
         price=price,
         currency=currency,
-        in_stock=STOCK_LABELS[stock],
-        product_url=urljoin(page_url, card["href"]),
+        in_stock=parse_stock(card["stock"], selectors.stock_labels),
+        product_url=urljoin(page_url, card["link"]),
         scraped_at=datetime.now(UTC),
     )
 
@@ -102,7 +155,7 @@ class CatalogScraper:
 
     def __init__(self, settings: Settings, selectors: StoreSelectors | None = None) -> None:
         self._settings = settings
-        self._selectors = selectors or StoreSelectors()
+        self._selectors = selectors or LAYOUTS[settings.store_layout]
 
     def crawl(self) -> CrawlResult:
         """Return every product, or raise. A partial catalog is never returned."""
@@ -130,7 +183,7 @@ class CatalogScraper:
                         break
                     if number >= settings.max_pages:
                         raise CrawlError(f"Catalog is longer than MAX_PAGES={settings.max_pages}")
-                    resume_url = page.url
+                    resume_url = self._next_address(page, url, policy)
                     number += 1
                     self._pause(policy.crawl_delay)
             finally:
@@ -148,9 +201,9 @@ class CatalogScraper:
         attempts = self._settings.max_attempts
         for attempt in range(1, attempts + 1):
             try:
-                if number == 1 or attempt > 1:
+                if number == 1 or attempt > 1 or self._selectors.paged_by_link:
                     self._goto(page, resume_url)
-                if number > 1:
+                if number > 1 and not self._selectors.paged_by_link:
                     page.wait_for_selector(self._selectors.ready.format(page=number - 1))
                     page.click(self._selectors.next_button)
                 page.wait_for_selector(self._selectors.ready.format(page=number))
@@ -167,6 +220,17 @@ class CatalogScraper:
                     number, attempt, attempts, reason, wait,
                 )
                 time.sleep(wait)
+
+    def _next_address(self, page: Page, start_url: str, policy: RobotsPolicy) -> str:
+        """Where the next page is loaded from: its own address, or this page if a click changes it."""
+        if not self._selectors.paged_by_link:
+            return page.url
+        href = page.locator(self._selectors.next_button).first.get_attribute("href")
+        address = urljoin(page.url, href or "")
+        if urlsplit(address).netloc != urlsplit(start_url).netloc:
+            raise CrawlError(f"The next page is on another site: {address}")
+        policy.require_allowed(address)
+        return address
 
     @staticmethod
     def _goto(page: Page, url: str) -> None:
@@ -191,7 +255,7 @@ class CatalogScraper:
         result.rows_seen += len(cards)
         for card in cards:
             try:
-                snapshot = parse_card(card, page.url)
+                snapshot = parse_card(card, page.url, selectors)
             except ValueError as error:
                 result.rows_rejected += 1
                 logger.warning(
