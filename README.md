@@ -116,6 +116,13 @@ run the tracker on a server, where it stays in `data/history.db`.
 To run live mode on your own machine, copy `.env.example` to `.env`, set `MODE=live` and fill
 in the live settings.
 
+## Run on real services
+
+On 26 December 2026 it tracked a WooCommerce shop I set up for the test, with a real Google
+Sheet and Slack: a 12% price drop and a sold-out product raised 2 alerts from 25 products,
+and a 2% change raised none. It also read all 1,000 products of books.toscrape.com, a public
+practice site, in about four minutes. It has not tracked a real competitor yet.
+
 ## Tests
 
 ```bash
