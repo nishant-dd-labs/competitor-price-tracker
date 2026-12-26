@@ -99,6 +99,7 @@ an editor.
 | Name | Kind | Value |
 | --- | --- | --- |
 | `TARGET_URL` | Variable | Catalog page to track. Setting this turns on the daily run. |
+| `STORE_LAYOUT` | Variable | How the store builds its pages: `demo`, `woocommerce` or `books`. Default `demo`. |
 | `DROP_THRESHOLD_PCT` | Variable, optional | Smallest price drop that raises an alert. Default `5.0`. |
 | `SHEET_ID` | Secret | The long ID in the sheet's address |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Secret | Full contents of the JSON key |

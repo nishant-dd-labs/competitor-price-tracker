@@ -21,6 +21,7 @@ jobs:
     env:
       MODE: ${{ vars.TARGET_URL != '' && 'live' || 'mock' }}
       TARGET_URL: ${{ vars.TARGET_URL || 'http://127.0.0.1:8001' }}
+      STORE_LAYOUT: ${{ vars.STORE_LAYOUT || 'demo' }}
       DROP_THRESHOLD_PCT: ${{ vars.DROP_THRESHOLD_PCT || '5.0' }}
       SHEET_ID: ${{ secrets.SHEET_ID }}
       ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
