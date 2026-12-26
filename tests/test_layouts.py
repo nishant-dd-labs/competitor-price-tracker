@@ -25,7 +25,8 @@ def woo_amount(value: str) -> str:
 
 def woo_page(cards: str, next_href: str | None = None) -> str:
     link = f'<a class="next page-numbers" href="{next_href}">Next</a>' if next_href else ""
-    return f'<ul class="products columns-3">{cards}</ul><nav>{link}</nav>'
+    # Storefront repeats the page links above and below the products.
+    return f'<nav>{link}</nav><ul class="products columns-3">{cards}</ul><nav>{link}</nav>'
 
 
 def book_card(slug: str, title: str, price: str, stock: str = "In stock") -> str:

@@ -271,8 +271,9 @@ class CatalogScraper:
         logger.info("Page %d: %d rows", result.pages_crawled, len(cards))
 
     def _has_next(self, page: Page) -> bool:
+        # A store may repeat its page links above and below the products.
         button = page.locator(self._selectors.next_button)
-        return button.count() > 0 and button.is_enabled()
+        return button.count() > 0 and button.first.is_enabled()
 
     def _pause(self, crawl_delay: float) -> None:
         settings = self._settings
